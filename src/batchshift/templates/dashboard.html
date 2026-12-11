@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BatchShift · Feature drift monitor</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
+  <script defer src="{{ url_for('static', filename='dashboard.js') }}"></script>
+</head>
+<body>
+  <header><div class="bar"><a class="brand" href="/"><span class="mark" aria-hidden="true">≋</span> BatchShift</a><span class="local"><i></i> Local workspace</span></div></header>
+  <main>
+    <section class="intro">
+      <div><div class="eyebrow">MODEL MONITORING</div><h1>Feature drift</h1>
+      <p>Compare a reference batch with incoming model inputs.</p></div>
+      <div class="actions"><button id="demo" type="button">Run delivery demo</button><button class="primary" id="open" type="button">New comparison</button></div>
+    </section>
+    <p id="message" role="alert" hidden></p>
+    {% if report %}
+    <section class="report">
+      <div class="section-heading"><div><div class="eyebrow">COMPARISON REPORT</div><h2>{{ report.title }}</h2></div>
+      <a class="json" href="{{ url_for('report_detail', report_id=report.id) }}">View JSON ↗</a></div>
+      <div class="stats">
+        <div><span>Features to review</span><strong class="{{ 'amber' if report.alerts }}">{{ report.alerts }} <small>/ {{ report.features|length }}</small></strong></div>
+        <div><span>Reference rows</span><strong>{{ '{:,}'.format(report.reference_rows) }}</strong></div>
+        <div><span>Current rows</span><strong>{{ '{:,}'.format(report.current_rows) }}</strong></div>
+        <div><span>Alert threshold</span><strong>{{ '%g'|format(report.threshold) }}</strong></div>
+      </div>
+      <h3>Feature findings</h3>
+      <div class="table-wrap"><table><caption class="sr-only">Per-feature distribution distance and missing rates</caption><thead><tr><th>Feature</th><th>Distance</th><th>Missing rate <small>ref → current</small></th><th>Finding</th></tr></thead><tbody>
+      {% for f in report.features %}
+      <tr><td><b>{{ f.name }}</b><small>{{ f.kind|capitalize }}{% if f.metric %} · {{ f.metric }}{% endif %}</small></td>
+        <td>{% if f.distance is not none %}<div class="score"><meter class="{{ f.status }}" min="0" max="1" value="{{ f.distance }}" aria-label="{{ f.name }} distribution distance"></meter><code>{{ '%.3f'|format(f.distance) }}</code></div>{% else %}Unavailable{% endif %}</td>
+        <td class="rates">{{ '%.1f%%'|format(100 * f.reference_missing) }} → {{ '%.1f%%'|format(100 * f.current_missing) }}</td>
+        <td><span class="pill {{ f.status }}">{{ {'review':'Review','stable':'Stable','insufficient':'Insufficient'}[f.status] }}</span>{% if f.reasons %}<small>{{ f.reasons|join(' · ') }}</small>{% endif %}</td></tr>
+      {% endfor %}
+      </tbody></table></div>
+      <p class="note">Distances range from 0 (identical) to 1 (fully separated). Review flags also cover missing-rate shifts and numeric type mismatches.</p>
+    </section>
+    {% else %}
+    <section class="empty"><h2>Compare your first batch</h2><p>Choose two CSV files with matching column names, or run the delivery demo to explore a finished report.</p></section>
+    {% endif %}
+    {% if history %}
+    <section class="history"><h3>Recent comparisons</h3><ul>{% for item in history %}
+      <li><a href="{{ url_for('dashboard', report_id=item.id) }}">{{ item.title }}</a><span>{{ item.alerts }} to review</span><time datetime="{{ item.created }}">{{ item.created[:10] }} · {{ item.created[11:19] }} UTC</time></li>
+    {% endfor %}</ul></section>
+    {% endif %}
+  </main>
+  <dialog id="composer"><form id="compare">
+    <div class="section-heading"><h2>New comparison</h2><button type="button" id="close" aria-label="Close comparison form">×</button></div>
+    <label>Report title<input name="title" maxlength="64" value="Batch comparison" required></label>
+    <label>Reference CSV<input name="reference" type="file" accept=".csv,text/csv" required></label>
+    <label>Current CSV<input name="current" type="file" accept=".csv,text/csv" required></label>
+    <label>Alert threshold<input name="threshold" type="number" min="0" max="1" step="any" value="0.2" required></label>
+    <p class="note">Use a threshold above 0 and up to 1. Each UTF-8 CSV can contain up to 10,000 rows, 64 columns and 1 MiB. Reports retain feature names and summary statistics.</p>
+    <p id="form-error" role="alert" hidden></p><button type="submit" class="primary">Compare batches</button>
+  </form></dialog>
+</body>
+</html>

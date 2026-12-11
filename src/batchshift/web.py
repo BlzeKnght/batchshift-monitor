@@ -71,7 +71,10 @@ def create_app(database: Path | None = None) -> Flask:
         origin = request.headers.get("Origin")
         if origin and origin != request.host_url.rstrip("/"):
             abort(403, "Cross-origin writes are disabled.")
-        payload = request.get_json()
+        try:
+            payload = request.get_json()
+        except RecursionError:
+            abort(400, "JSON nesting is too deep.")
         if not isinstance(payload, dict):
             raise InputError("Provide a JSON object.")
         if request.path == "/api/demo":

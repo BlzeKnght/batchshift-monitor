@@ -60,6 +60,13 @@ def test_invalid_request_does_not_write(client, payload):
 
 
 def test_http_boundaries(client):
+    nested = "[" * 2000 + "]" * 2000
+    assert (
+        client.post(
+            "/api/demo", data=nested, content_type="application/json"
+        ).status_code
+        in {400, 422}  # Decoder depth limits differ between Python builds.
+    )
     assert client.post("/api/demo", data={}).status_code == 415
     assert (
         client.post("/api/demo", data="{", content_type="application/json").status_code
